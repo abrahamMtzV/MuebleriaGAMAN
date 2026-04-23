@@ -148,7 +148,11 @@ const db = new SupabaseClient(SUPABASE_URL, SUPABASE_KEY);
 
 /* ── Utilidades globales ─────────────────────────────────── */
 const fmt = {
-  money: (n) => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(n || 0),
+  money: (n) => {
+  if (n >= 1000000) return '$' + (n / 1000000).toFixed(1) + 'M';
+  if (n >= 10000)   return '$' + (n / 1000).toFixed(0) + 'K';
+  return new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(n || 0);
+},
   date:  (d) => d ? new Date(d).toLocaleDateString('es-MX') : '—',
   num:   (n) => new Intl.NumberFormat('es-MX').format(n || 0),
 };
