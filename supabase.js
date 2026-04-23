@@ -187,3 +187,5 @@ function statusBadge(status) {
   const [ico, cls] = map[status] || ['⚪', 'badge-secondary'];
   return `<span class="badge ${cls}">${ico} ${status}</span>`;
 }
+
+
