@@ -283,8 +283,20 @@ input, select, textarea { font-family: 'Plus Jakarta Sans', sans-serif; }
   padding: 0 32px; justify-content: space-between;
   box-shadow: var(--sombra-sm);
 }
-.cat-logo { font-family: 'Fraunces', serif; font-size: 1.5rem; font-weight: 700; color: var(--carbon); }
+.cat-logo { display: inline-flex; align-items: center; }
+.cat-logo img { display: block; width: 100%; height: auto; max-width: 160px; border-radius: 18px; }
+.rounded { border-radius: 18px; }
+.logo-responsive { max-width: 160px; width: 100%; height: auto; }
 .cat-logo span { color: var(--dorado); }
+
+@media (max-width: 768px) {
+  .cat-navbar { padding: 0 18px; }
+  .cat-logo img { max-width: 130px; }
+}
+
+@media (max-width: 480px) {
+  .cat-logo img { max-width: 110px; }
+}
 
 .cat-hero {
   background: linear-gradient(135deg, var(--carbon) 0%, var(--gris-oscuro) 100%);
