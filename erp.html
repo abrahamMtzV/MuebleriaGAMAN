@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Gaman ERP — Panel</title>
+  <link rel="stylesheet" href="gaman.css"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png"/>
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"/>
+</head>
+<body>
+
+<!-- Overlay móvil -->
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<div class="erp-layout">
+
+<!-- ══ SIDEBAR ══════════════════════════════════════════════ -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="sidebar-logo-icon">🪑</div>
+    <span class="sidebar-logo-text">Gaman<span>.</span></span>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="nav-section">Principal</div>
+    <button class="nav-item active" data-view="dashboard">
+      <span class="nav-icon">📊</span>
+      <span class="nav-label">Dashboard</span>
+    </button>
+
+    <div class="nav-section">Operaciones</div>
+    <button class="nav-item" data-view="productos">
+      <span class="nav-icon">🪑</span>
+      <span class="nav-label">Inventario</span>
+    </button>
+    <button class="nav-item" data-view="ordenes">
+      <span class="nav-icon">📋</span>
+      <span class="nav-label">Ventas / Pedidos</span>
+    </button>
+    <button class="nav-item" data-view="clientes">
+      <span class="nav-icon">👥</span>
+      <span class="nav-label">Clientes</span>
+    </button>
+    <button class="nav-item" data-view="proveedores">
+      <span class="nav-icon">🏭</span>
+      <span class="nav-label">Proveedores</span>
+    </button>
+    <button class="nav-item" data-view="compras">
+      <span class="nav-icon">🛒</span>
+      <span class="nav-label">Compras</span>
+    </button>
+
+    <div class="nav-section">Administración</div>
+    <button class="nav-item" data-view="usuarios" data-roles="admin">
+      <span class="nav-icon">👤</span>
+      <span class="nav-label">Empleados</span>
+    </button>
+    <button class="nav-item" data-view="cotizaciones">
+      <span class="nav-icon">💬</span>
+      <span class="nav-label">Cotizaciones Web</span>
+      <span class="nav-badge" id="cotBadge" style="display:none">0</span>
+    </button>
+    <button class="nav-item" data-view="reportes">
+      <span class="nav-icon">📈</span>
+      <span class="nav-label">Reportes</span>
+    </button>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-avatar" id="sidebarAvatar">A</div>
+    <div class="sidebar-user-info">
+      <div class="sidebar-user-name" id="sidebarName">Cargando...</div>
+      <div class="sidebar-user-role" id="sidebarRole">—</div>
+    </div>
+    <button class="sidebar-logout" id="logoutBtn" title="Cerrar sesión">⏻</button>
+  </div>
+</aside>
+
+<!-- ══ MAIN ══════════════════════════════════════════════════ -->
+<main class="erp-main" id="erpMain">
+
+  <!-- Topbar -->
+  <div class="erp-topbar">
+    <div class="topbar-left">
+      <button class="toggle-sidebar" id="toggleSidebar">☰</button>
+      <span class="topbar-title" id="topbarTitle">Dashboard</span>
+    </div>
+    <div class="topbar-right">
+      <a href="catalogo.html" target="_blank" style="font-size:.82rem;color:var(--gris);display:flex;align-items:center;gap:5px;">
+        🛒 Ver catálogo
+      </a>
+    </div>
+  </div>
+
+  <!-- Contenido dinámico -->
+  <div class="erp-content" id="erpContent">
+    <div class="loading"><div class="spinner"></div></div>
+  </div>
+
+</main>
+</div>
+
+<!-- ══ MODAL UNIVERSAL ══════════════════════════════════════ -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-box" id="modalBox">
+    <div class="modal-header">
+      <h3 class="modal-title" id="modalTitle">Modal</h3>
+      <button class="modal-close" id="modalClose">✕</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script src="supabase.js"></script>
+<script>
+/* ════════════════════════════════════════════════════════════
+   GAMAN ERP — erp.html app.js inline
+════════════════════════════════════════════════════════════ */
+
+// ── Auth ──────────────────────────────────────────────────
+const session = db.requireAuth();
+if (!session) throw new Error('No auth');
+const { user } = session;
+
+// ── Sistema de permisos centralizado ─────────────────────
+// Cada permiso define qué roles pueden hacer qué acción.
+const PERMISOS = {
+  // Inventario
+  'productos.ver':          ['admin','vendedor','bodega'],
+  'productos.crear':        ['admin','vendedor','bodega'],
+  'productos.editar':       ['admin','vendedor','bodega'],
+  'productos.eliminar':     ['admin'],
+  'productos.ver_costo':    ['admin','bodega'],      // vendedor NO ve precio de costo
+
+  // Ventas
+  'ordenes.ver':            ['admin','vendedor'],
+  'ordenes.crear':          ['admin','vendedor'],
+  'ordenes.cambiar_estado': ['admin','vendedor'],
+  'ordenes.cancelar':       ['admin'],               // solo admin cancela
+
+  // Clientes
+  'clientes.ver':           ['admin','vendedor'],
+  'clientes.crear':         ['admin','vendedor'],
+  'clientes.editar':        ['admin','vendedor'],
+
+  // Proveedores
+  'proveedores.ver':        ['admin','bodega'],
+  'proveedores.crear':      ['admin','bodega'],
+  'proveedores.editar':     ['admin','bodega'],
+
+  // Compras
+  'compras.ver':            ['admin','bodega'],
+  'compras.crear':          ['admin','bodega'],
+
+  // Empleados
+  'usuarios.ver':           ['admin'],
+  'usuarios.crear':         ['admin'],
+  'usuarios.editar':        ['admin'],
+
+  // Cotizaciones web
+  'cotizaciones.ver':       ['admin','vendedor'],
+  'cotizaciones.atender':   ['admin','vendedor'],
+
+  // Reportes
+  'reportes.completos':     ['admin'],
+  'reportes.basicos':       ['admin','vendedor','bodega'],
+};
+
+// Función helper: ¿puede el usuario actual hacer X?
+function can(permiso) {
+  return (PERMISOS[permiso] || []).includes(user.rol);
+}
+
+// Ajusta UI según rol
+document.getElementById('sidebarName').textContent   = user.nombre;
+document.getElementById('sidebarRole').textContent   = user.rol.toUpperCase();
+document.getElementById('sidebarAvatar').textContent = user.nombre[0].toUpperCase();
+
+// Oculta módulos del sidebar según permisos
+const navPermisos = {
+  ordenes:       'ordenes.ver',
+  clientes:      'clientes.ver',
+  proveedores:   'proveedores.ver',
+  compras:       'compras.ver',
+  usuarios:      'usuarios.ver',
+  cotizaciones:  'cotizaciones.ver',
+};
+document.querySelectorAll('.nav-item[data-view]').forEach(el => {
+  const p = navPermisos[el.dataset.view];
+  if (p && !can(p)) el.style.display = 'none';
+});
+
+document.getElementById('logoutBtn').onclick = () => db.logout();
+
+// ── Sidebar toggle ────────────────────────────────────────
+const sidebar  = document.getElementById('sidebar');
+const erpMain  = document.getElementById('erpMain');
+const overlay  = document.getElementById('sidebarOverlay');
+let collapsed  = false;
+
+document.getElementById('toggleSidebar').onclick = () => {
+  if (window.innerWidth <= 768) {
+    sidebar.classList.toggle('mobile-open');
+    overlay.classList.toggle('open');
+  } else {
+    collapsed = !collapsed;
+    sidebar.classList.toggle('collapsed', collapsed);
+    erpMain.classList.toggle('collapsed', collapsed);
+  }
+};
+overlay.onclick = () => { sidebar.classList.remove('mobile-open'); overlay.classList.remove('open'); };
+
+// ── Modal ──────────────────────────────────────────────────
+const modalOverlay = document.getElementById('modalOverlay');
+const modalTitle   = document.getElementById('modalTitle');
+const modalBody    = document.getElementById('modalBody');
+document.getElementById('modalClose').onclick = closeModal;
+modalOverlay.onclick = (e) => { if (e.target === modalOverlay) closeModal(); };
+
+function openModal(title, html) {
+  modalTitle.textContent = title;
+  modalBody.innerHTML    = html;
+  modalOverlay.classList.add('open');
+}
+function closeModal() { modalOverlay.classList.remove('open'); }
+
+// ── Router ────────────────────────────────────────────────
+const views = {};
+let currentView = '';
+
+function navigate(view) {
+  // Guard: bloquea acceso directo a módulos sin permiso
+  const guardMap = {
+    ordenes:'ordenes.ver', clientes:'clientes.ver',
+    proveedores:'proveedores.ver', compras:'compras.ver',
+    usuarios:'usuarios.ver', cotizaciones:'cotizaciones.ver',
+  };
+  if (guardMap[view] && !can(guardMap[view])) {
+    setContent('<div class="empty-state"><div class="empty-icon">🔒</div><p>No tienes permiso para acceder a este módulo.</p></div>');
+    return;
+  }
+  currentView = view;
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.view === view));
+  const titles = { dashboard:'Dashboard', productos:'Inventario', ordenes:'Ventas y Pedidos', clientes:'Clientes', proveedores:'Proveedores', compras:'Compras', usuarios:'Empleados', cotizaciones:'Cotizaciones Web', reportes:'Reportes' };
+  document.getElementById('topbarTitle').textContent = titles[view] || view;
+  const fn = views[view];
+  if (fn) fn();
+}
+
+document.querySelectorAll('.nav-item[data-view]').forEach(btn => {
+  btn.onclick = () => navigate(btn.dataset.view);
+});
+
+// ── Helper render ─────────────────────────────────────────
+function setContent(html) {
+  document.getElementById('erpContent').innerHTML = html;
+}
+function setLoading() {
+  setContent('<div class="loading"><div class="spinner"></div></div>');
+}
+
+/* ════════════════════════════════════════════════════════════
+   VIEW: DASHBOARD
+════════════════════════════════════════════════════════════ */
+views.dashboard = async () => {
+  setLoading();
+  try {
+    const [prods, ords, clts, cots] = await Promise.all([
+      db.select('productos'),
+      db.select('ordenes'),
+      db.select('clientes'),
+      db.select('cotizaciones_publico', { filter: 'status=eq.nuevo' }),
+    ]);
+
+    const totalVentas = ords.reduce((s, o) => s + (o.total || 0), 0);
+    const stockBajo   = prods.filter(p => p.stock <= p.stock_minimo).length;
+    const ordActivas  = ords.filter(o => !['entregado','cancelado'].includes(o.status)).length;
+
+    // Badge cotizaciones
+    if (cots.length > 0) {
+      const badge = document.getElementById('cotBadge');
+      badge.style.display = ''; badge.textContent = cots.length;
+    }
+
+    setContent(`
+      <div style="background:var(--dorado-bg);border:1px solid rgba(201,168,76,.25);border-radius:12px;padding:14px 20px;margin-bottom:20px;display:flex;align-items:center;gap:12px;font-size:.88rem;">
+        <span style="font-size:1.4rem;">${{'admin':'👑','vendedor':'🤝','bodega':'📦'}[user.rol]}</span>
+        <div>
+          <strong style="color:var(--carbon);">${user.nombre}</strong>
+          <span style="color:var(--gris);margin:0 8px;">·</span>
+          <span style="color:var(--dorado-dark);font-weight:600;text-transform:uppercase;font-size:.75rem;letter-spacing:.06em;">${user.rol}</span>
+          <div style="color:var(--gris);font-size:.8rem;margin-top:2px;">${{
+            admin:    'Acceso completo — puedes ver costos, cancelar órdenes y gestionar empleados',
+            vendedor: 'Puedes crear órdenes, atender clientes y cotizaciones. No ves precios de costo.',
+            bodega:   'Puedes gestionar inventario, proveedores y compras. No ves ventas ni clientes.'
+          }[user.rol]}</div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-bottom:28px;">
+        <div class="stat-card">
+          <div class="stat-icon dorado">💰</div>
+          <div>
+            <div class="stat-num">${fmt.money(totalVentas)}</div>
+            <div class="stat-lbl">Ventas totales</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon azul">📋</div>
+          <div>
+            <div class="stat-num">${ordActivas}</div>
+            <div class="stat-lbl">Pedidos activos</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon verde">👥</div>
+          <div>
+            <div class="stat-num">${clts.length}</div>
+            <div class="stat-lbl">Clientes registrados</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon ${stockBajo > 0 ? 'rojo' : 'verde'}">🪑</div>
+          <div>
+            <div class="stat-num">${prods.length}</div>
+            <div class="stat-lbl">Productos en inventario</div>
+            ${stockBajo > 0 ? `<div class="stat-delta neg">⚠️ ${stockBajo} con stock bajo</div>` : ''}
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon madera">💬</div>
+          <div>
+            <div class="stat-num">${cots.length}</div>
+            <div class="stat-lbl">Cotizaciones nuevas</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Últimos pedidos</span></div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Folio</th><th>Estado</th><th>Total</th></tr></thead>
+              <tbody>
+                ${ords.slice(0,6).map(o => `
+                  <tr>
+                    <td><strong>${o.folio}</strong></td>
+                    <td>${statusBadge(o.status)}</td>
+                    <td>${fmt.money(o.total)}</td>
+                  </tr>
+                `).join('') || '<tr><td colspan="3" style="text-align:center;color:var(--gris)">Sin pedidos aún</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><span class="card-title">Stock bajo</span></div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Producto</th><th>Stock</th><th>Mínimo</th></tr></thead>
+              <tbody>
+                ${prods.filter(p=>p.stock<=p.stock_minimo).slice(0,6).map(p=>`
+                  <tr>
+                    <td>${p.nombre}</td>
+                    <td class="stock-low">${p.stock}</td>
+                    <td>${p.stock_minimo}</td>
+                  </tr>
+                `).join('')||'<tr><td colspan="3" style="text-align:center;color:var(--gris)">✓ Todo en orden</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `);
+  } catch(e) {
+    setContent(`<div class="empty-state"><div class="empty-icon">⚠️</div><p>Error al cargar: ${e.message || 'Verifica la conexión con Supabase'}</p></div>`);
+  }
+};
+
+/* ════════════════════════════════════════════════════════════
+   VIEW: PRODUCTOS / INVENTARIO
+════════════════════════════════════════════════════════════ */
+views.productos = async () => {
+  setLoading();
+  try {
+    const [productos, categorias] = await Promise.all([
+      db.select('productos', { columns: '*,categorias(nombre)', order: 'nombre.asc' }),
+      db.select('categorias'),
+    ]);
+
+    setContent(`
+      <div class="card">
+        <div class="card-header">
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <div class="search-box">
+              <span class="search-icon">🔍</span>
+              <input type="text" class="form-control" id="searchProd" placeholder="Buscar producto..." style="padding-left:36px;width:220px;">
+            </div>
+            <select class="form-control" id="filterCat" style="width:160px;">
+              <option value="">Todas las categorías</option>
+              ${categorias.map(c=>`<option value="${c.id}">${c.nombre}</option>`).join('')}
+            </select>
+          </div>
+          ${can('productos.crear') ? `<button class="btn btn-primary" id="btnNuevoProducto">+ Nuevo producto</button>` : ''}
+        </div>
+        <div class="table-wrap">
+          <table class="table" id="tablaProductos">
+            <thead><tr>
+              <th>SKU</th><th>Nombre</th><th>Categoría</th>
+              <th>Material</th><th>Precio</th><th>Stock</th><th>Estado</th><th>Acciones</th>
+            </tr></thead>
+            <tbody id="tbodyProductos">
+              ${renderProductosRows(productos)}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `);
+
+    // Búsqueda en tiempo real
+    let filtered = [...productos];
+    function applyFilters() {
+      const q   = document.getElementById('searchProd').value.toLowerCase();
+      const cat = document.getElementById('filterCat').value;
+      filtered  = productos.filter(p =>
+        (!q || p.nombre.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)) &&
+        (!cat || p.categoria_id === cat)
+      );
+      document.getElementById('tbodyProductos').innerHTML = renderProductosRows(filtered);
+      bindProductActions();
+    }
+    document.getElementById('searchProd').oninput = applyFilters;
+    document.getElementById('filterCat').onchange = applyFilters;
+
+    if (can('productos.crear') && document.getElementById('btnNuevoProducto')) { document.getElementById('btnNuevoProducto').onclick = () => modalProducto(null, categorias); }
+    bindProductActions();
+
+    function bindProductActions() {
+      document.querySelectorAll('.btn-edit-prod').forEach(btn => {
+        btn.onclick = () => {
+          const p = productos.find(x=>x.id===btn.dataset.id);
+          if(p) modalProducto(p, categorias);
+        };
+      });
+      document.querySelectorAll('.btn-del-prod').forEach(btn => {
+        btn.onclick = async () => {
+          if (!await confirm2('¿Eliminar este producto?')) return;
+          try { await db.delete('productos', btn.dataset.id); toast('Producto eliminado'); navigate('productos'); }
+          catch(e) { toast('Error al eliminar: '+e.message,'error'); }
+        };
+      });
+    }
+
+  } catch(e) {
+    setContent(`<div class="empty-state"><div class="empty-icon">⚠️</div><p>${e.message}</p></div>`);
+  }
+};
+
+function renderProductosRows(ps) {
+  if (!ps.length) return `<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">🪑</div><p>Sin productos</p></div></td></tr>`;
+  return ps.map(p => `
+    <tr>
+      <td><code style="font-size:.78rem;background:var(--gris-bg);padding:2px 6px;border-radius:4px;">${p.sku}</code></td>
+      <td><strong>${p.nombre}</strong></td>
+      <td>${p.categorias?.nombre||'—'}</td>
+      <td>${p.material||'—'}</td>
+      <td>${fmt.money(p.precio_venta)}</td>
+      <td class="${p.stock<=p.stock_minimo?'stock-low':'stock-ok'}">${p.stock}</td>
+      <td>${p.visible?'<span class="badge badge-success">Visible</span>':'<span class="badge badge-secondary">Oculto</span>'}</td>
+      <td>
+        <div class="actions">
+          <button class="btn btn-sm btn-secondary btn-edit-prod" data-id="${p.id}">✏️</button>
+          ${can('productos.eliminar')?`<button class="btn btn-sm btn-danger btn-del-prod" data-id="${p.id}">🗑</button>`:''}
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function modalProducto(prod, cats) {
+  const isEdit = !!prod;
+  openModal(isEdit ? 'Editar producto' : 'Nuevo producto', `
+    <form id="formProducto">
+      <div class="form-row">
+        <div class="form-group"><label>SKU *</label><input class="form-control" name="sku" value="${prod?.sku||''}" required/></div>
+        <div class="form-group"><label>Nombre *</label><input class="form-control" name="nombre" value="${prod?.nombre||''}" required/></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Categoría</label>
+          <select class="form-control" name="categoria_id">
+            <option value="">Sin categoría</option>
+            ${cats.map(c=>`<option value="${c.id}" ${prod?.categoria_id===c.id?'selected':''}>${c.nombre}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group"><label>Material</label><input class="form-control" name="material" value="${prod?.material||''}"/></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Dimensiones</label><input class="form-control" name="dimensiones" value="${prod?.dimensiones||''}" placeholder="180x90x75 cm"/></div>
+        <div class="form-group"><label>Color/Acabado</label><input class="form-control" name="color" value="${prod?.color||''}"/></div>
+      </div>
+      <div class="form-row-3">
+        ${can('productos.ver_costo') ? `<div class="form-group"><label>Precio costo</label><input class="form-control" type="number" name="precio_costo" value="${prod?.precio_costo||0}"/></div>` : ''}
+        <div class="form-group"><label>Precio venta *</label><input class="form-control" type="number" name="precio_venta" value="${prod?.precio_venta||0}" required/></div>
+        <div class="form-group"><label>Stock actual</label><input class="form-control" type="number" name="stock" value="${prod?.stock||0}"/></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Stock mínimo</label><input class="form-control" type="number" name="stock_minimo" value="${prod?.stock_minimo||5}"/></div>
+        <div class="form-group"><label>URL imagen</label><input class="form-control" name="imagen_url" value="${prod?.imagen_url||''}" placeholder="https://..."/></div>
+      </div>
+      <div class="form-group"><label>Descripción</label><textarea class="form-control" name="descripcion" rows="3">${prod?.descripcion||''}</textarea></div>
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.85rem;">
+          <input type="checkbox" name="visible" ${prod?.visible!==false?'checked':''}/> Visible en catálogo
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.85rem;">
+          <input type="checkbox" name="destacado" ${prod?.destacado?'checked':''}/> Destacado
+        </label>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+        <button type="submit" class="btn btn-primary">${isEdit?'Guardar cambios':'Crear producto'}</button>
+      </div>
+    </form>
+  `);
+
+  document.getElementById('formProducto').onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const data = {
+      sku: fd.get('sku'), nombre: fd.get('nombre'),
+      categoria_id: fd.get('categoria_id')||null,
+      material: fd.get('material'), dimensiones: fd.get('dimensiones'),
+      color: fd.get('color'), descripcion: fd.get('descripcion'),
+      precio_costo: parseFloat(fd.get('precio_costo'))||0,
+      precio_venta: parseFloat(fd.get('precio_venta')),
+      stock: parseInt(fd.get('stock'))||0,
+      stock_minimo: parseInt(fd.get('stock_minimo'))||5,
+      imagen_url: fd.get('imagen_url')||null,
+      visible: fd.get('visible')==='on',
+      destacado: fd.get('destacado')==='on',
+    };
+    try {
+      if (isEdit) await db.update('productos', prod.id, data);
+      else await db.insert('productos', data);
+      toast(isEdit?'Producto actualizado':'Producto creado');
+      closeModal(); navigate('productos');
+    } catch(err) {
+      toast('Error: '+( err.message||JSON.stringify(err)),'error');
+    }
+  };
+}
+
+/* ════════════════════════════════════════════════════════════
+   VIEW: ORDENES
+════════════════════════════════════════════════════════════ */
+views.ordenes = async () => {
+  setLoading();
+  try {
+    const [ordenes, clientes, productos] = await Promise.all([
+      db.select('ordenes', { columns: '*,clientes(nombre),usuarios(nombre)', order: 'created_at.desc' }),
+      db.select('clientes', { order: 'nombre.asc' }),
+      db.select('productos', { filter: 'visible=eq.true', order: 'nombre.asc' }),
+    ]);
+
+    setContent(`
+      <div class="card">
+        <div class="card-header">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <div class="search-box">
+              <span class="search-icon">🔍</span>
+              <input type="text" class="form-control" id="searchOrd" placeholder="Buscar folio..." style="padding-left:36px;width:200px;">
+            </div>
+            <select class="form-control" id="filterStatus" style="width:160px;">
+              <option value="">Todos los estados</option>
+              <option value="cotizacion">Cotización</option>
+              <option value="confirmado">Confirmado</option>
+              <option value="produccion">En producción</option>
+              <option value="listo">Listo</option>
+              <option value="entregado">Entregado</option>
+              <option value="cancelado">Cancelado</option>
+            </select>
+          </div>
+          ${can('ordenes.crear')?`<button class="btn btn-primary" id="btnNuevaOrden">+ Nueva orden</button>`:''}
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Folio</th><th>Cliente</th><th>Vendedor</th><th>Estado</th><th>Total</th><th>Fecha</th><th>Acciones</th></tr></thead>
+            <tbody id="tbodyOrdenes">${renderOrdenesRows(ordenes)}</tbody>
+          </table>
+        </div>
+      </div>
+    `);
+
+    function applyFilters() {
+      const q  = document.getElementById('searchOrd').value.toLowerCase();
+      const st = document.getElementById('filterStatus').value;
+      const f  = ordenes.filter(o =>
+        (!q || o.folio.toLowerCase().includes(q) || (o.clientes?.nombre||'').toLowerCase().includes(q)) &&
+        (!st || o.status === st)
+      );
+      document.getElementById('tbodyOrdenes').innerHTML = renderOrdenesRows(f);
+      bindOrdenActions();
+    }
+    document.getElementById('searchOrd').oninput  = applyFilters;
+    document.getElementById('filterStatus').onchange = applyFilters;
+    if (can('ordenes.crear') && document.getElementById('btnNuevaOrden')) document.getElementById('btnNuevaOrden').onclick = () => modalOrden(null, clientes, productos);
+    bindOrdenActions();
+
+    function bindOrdenActions() {
+      document.querySelectorAll('.btn-view-ord').forEach(btn => {
+        btn.onclick = async () => {
+          const o = ordenes.find(x=>x.id===btn.dataset.id);
+          if (!o) return;
+          const items = await db.select('orden_items', { columns: '*,productos(nombre,sku)', filter: `orden_id=eq.${o.id}` });
+          openModal(`Orden ${o.folio}`, `
+            <p><strong>Cliente:</strong> ${o.clientes?.nombre||'—'}</p>
+            <p><strong>Estado:</strong> ${statusBadge(o.status)}</p>
+            <p><strong>Fecha:</strong> ${fmt.date(o.created_at)}</p>
+            <hr style="margin:14px 0;border-color:#F0F0F5;">
+            <table class="table">
+              <thead><tr><th>Producto</th><th>Cant.</th><th>Precio</th><th>Subtotal</th></tr></thead>
+              <tbody>
+                ${items.map(i=>`<tr><td>${i.productos?.nombre||i.producto_id}</td><td>${i.cantidad}</td><td>${fmt.money(i.precio_unit)}</td><td>${fmt.money(i.subtotal)}</td></tr>`).join('')}
+              </tbody>
+            </table>
+            <div style="text-align:right;margin-top:12px;">
+              <p>Subtotal: ${fmt.money(o.subtotal)}</p>
+              <p>IVA: ${fmt.money(o.iva)}</p>
+              <p style="font-size:1.1rem;font-weight:700;">Total: ${fmt.money(o.total)}</p>
+            </div>
+            <div style="margin-top:16px;">
+              <label style="font-size:.78rem;font-weight:600;color:var(--gris);text-transform:uppercase;">Actualizar estado</label>
+              <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;">
+                ${['cotizacion','confirmado','produccion','listo','entregado',...(can('ordenes.cancelar')?['cancelado']:[])] .map(s=>`
+                  <button class="btn btn-sm ${o.status===s?'btn-primary':'btn-secondary'}" onclick="updateOrdenStatus('${o.id}','${s}')">${s}</button>
+                `).join('')}
+              </div>
+            </div>
+          `);
+        };
+      });
+    }
+
+    window.updateOrdenStatus = async (id, status) => {
+      try { await db.update('ordenes', id, { status }); toast('Estado actualizado'); closeModal(); navigate('ordenes'); }
+      catch(e) { toast('Error: '+e.message,'error'); }
+    };
+
+  } catch(e) {
+    setContent(`<div class="empty-state"><p>${e.message}</p></div>`);
+  }
+};
+
+function renderOrdenesRows(os) {
+  if (!os.length) return `<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">📋</div><p>Sin órdenes</p></div></td></tr>`;
+  return os.map(o=>`
+    <tr>
+      <td><strong>${o.folio}</strong></td>
+      <td>${o.clientes?.nombre||'—'}</td>
+      <td>${o.usuarios?.nombre||'—'}</td>
+      <td>${statusBadge(o.status)}</td>
+      <td>${fmt.money(o.total)}</td>
+      <td>${fmt.date(o.created_at)}</td>
+      <td><button class="btn btn-sm btn-secondary btn-view-ord" data-id="${o.id}">👁 Ver</button></td>
+    </tr>
+  `).join('');
+}
+
+function modalOrden(ord, clientes, productos) {
+  let items = [];
+  openModal('Nueva orden de venta', `
+    <div class="form-row">
+      <div class="form-group"><label>Cliente</label>
+        <select class="form-control" id="ordCliente">
+          <option value="">Sin cliente asignado</option>
+          ${clientes.map(c=>`<option value="${c.id}">${c.nombre}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group"><label>Fecha de entrega</label>
+        <input type="date" class="form-control" id="ordFecha"/>
+      </div>
+    </div>
+    <div class="form-group"><label>Notas</label><textarea class="form-control" id="ordNotas" rows="2"></textarea></div>
+    <hr style="margin:12px 0;border-color:#F0F0F5;">
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
+      <select class="form-control" id="selProd">
+        <option value="">Selecciona producto...</option>
+        ${productos.map(p=>`<option value="${p.id}" data-precio="${p.precio_venta}" data-nombre="${p.nombre}">${p.nombre} — ${fmt.money(p.precio_venta)}</option>`).join('')}
+      </select>
+      <input type="number" class="form-control" id="selCant" min="1" value="1" style="width:80px;">
+      <button class="btn btn-secondary" id="btnAddItem">+ Agregar</button>
+    </div>
+    <div id="itemsList" style="margin-bottom:12px;"></div>
+    <div id="ordenTotal" style="text-align:right;font-weight:600;font-size:1rem;"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" id="btnSaveOrden">Crear orden</button>
+    </div>
+  `);
+
+  function renderItems() {
+    const el = document.getElementById('itemsList');
+    if (!items.length) { el.innerHTML = '<p style="font-size:.82rem;color:var(--gris);text-align:center;padding:12px;">Sin productos agregados</p>'; }
+    else el.innerHTML = items.map((it,i)=>`
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #F0F0F5;font-size:.88rem;">
+        <span>${it.nombre}</span>
+        <span>${it.cantidad} × ${fmt.money(it.precio)} = <strong>${fmt.money(it.subtotal)}</strong></span>
+        <button class="btn btn-sm btn-danger" onclick="removeItem(${i})">✕</button>
+      </div>
+    `).join('');
+    const total = items.reduce((s,i)=>s+i.subtotal,0);
+    document.getElementById('ordenTotal').innerHTML = `<p>IVA (16%): ${fmt.money(total*.16)}</p><p style="font-size:1.1rem;">Total: ${fmt.money(total*1.16)}</p>`;
+  }
+  renderItems();
+
+  window.removeItem = (i) => { items.splice(i,1); renderItems(); };
+
+  document.getElementById('btnAddItem').onclick = () => {
+    const sel = document.getElementById('selProd');
+    const opt = sel.selectedOptions[0];
+    if (!opt.value) return;
+    const precio = parseFloat(opt.dataset.precio);
+    const cant   = parseInt(document.getElementById('selCant').value)||1;
+    const exist  = items.find(i=>i.id===opt.value);
+    if (exist) { exist.cantidad+=cant; exist.subtotal=exist.cantidad*exist.precio; }
+    else items.push({ id:opt.value, nombre:opt.dataset.nombre, precio, cantidad:cant, subtotal:precio*cant });
+    renderItems();
+  };
+
+  document.getElementById('btnSaveOrden').onclick = async () => {
+    if (!items.length) { toast('Agrega al menos un producto','error'); return; }
+    const subtotal = items.reduce((s,i)=>s+i.subtotal,0);
+    const iva      = subtotal * 0.16;
+    const total    = subtotal + iva;
+    const folio    = 'ORD-'+new Date().getFullYear()+'-'+String(Date.now()).slice(-4);
+    try {
+      const [newOrd] = await db.insert('ordenes', {
+        folio, cliente_id: document.getElementById('ordCliente').value||null,
+        vendedor_id: user.id,
+        status: 'cotizacion', subtotal, iva, total,
+        notas: document.getElementById('ordNotas').value,
+        fecha_entrega: document.getElementById('ordFecha').value||null,
+      });
+      for (const it of items) {
+        await db.insert('orden_items', { orden_id: newOrd.id, producto_id: it.id, cantidad: it.cantidad, precio_unit: it.precio, subtotal: it.subtotal });
+      }
+      toast('Orden creada: '+folio); closeModal(); navigate('ordenes');
+    } catch(e) { toast('Error: '+e.message,'error'); }
+  };
+}
+
+/* ════════════════════════════════════════════════════════════
+   VIEW: CLIENTES
+════════════════════════════════════════════════════════════ */
+views.clientes = async () => {
+  setLoading();
+  try {
+    const clientes = await db.select('clientes', { order: 'nombre.asc' });
+    setContent(`
+      <div class="card">
+        <div class="card-header">
+          <div class="search-box"><span class="search-icon">🔍</span>
+            <input type="text" class="form-control" id="searchCli" placeholder="Buscar..." style="padding-left:36px;width:220px;">
+          </div>
+          ${can('clientes.crear')?`<button class="btn btn-primary" id="btnNuevoCli">+ Nuevo cliente</button>`:''}
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Nombre</th><th>Empresa</th><th>Email</th><th>Teléfono</th><th>Ciudad</th><th>Acciones</th></tr></thead>
+            <tbody id="tbodyCli">${renderCliRows(clientes)}</tbody>
+          </table>
+        </div>
+      </div>
+    `);
+    document.getElementById('searchCli').oninput = (e) => {
+      const q = e.target.value.toLowerCase();
+      document.getElementById('tbodyCli').innerHTML = renderCliRows(clientes.filter(c=>c.nombre.toLowerCase().includes(q)||(c.email||'').includes(q)));
+      bindCliActions();
+    };
+    if (can('clientes.crear') && document.getElementById('btnNuevoCli')) document.getElementById('btnNuevoCli').onclick = () => modalCliente(null);
+    bindCliActions();
+
+    function bindCliActions() {
+      document.querySelectorAll('.btn-edit-cli').forEach(btn=>{
+        btn.onclick = () => modalCliente(clientes.find(x=>x.id===btn.dataset.id));
+      });
+    }
+  } catch(e) { setContent(`<div class="empty-state"><p>${e.message}</p></div>`); }
+};
+
+function renderCliRows(cs) {
+  if (!cs.length) return `<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">👥</div><p>Sin clientes</p></div></td></tr>`;
+  return cs.map(c=>`<tr><td><strong>${c.nombre}</strong></td><td>${c.empresa||'—'}</td><td>${c.email||'—'}</td><td>${c.telefono||'—'}</td><td>${c.ciudad||'—'}</td>
+    <td><button class="btn btn-sm btn-secondary btn-edit-cli" data-id="${c.id}">✏️ Editar</button></td></tr>`).join('');
+}
+
+function modalCliente(cli) {
+  openModal(cli?'Editar cliente':'Nuevo cliente', `
+    <form id="formCli">
+      <div class="form-row">
+        <div class="form-group"><label>Nombre *</label><input class="form-control" name="nombre" value="${cli?.nombre||''}" required/></div>
+        <div class="form-group"><label>Empresa</label><input class="form-control" name="empresa" value="${cli?.empresa||''}"/></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Email</label><input class="form-control" type="email" name="email" value="${cli?.email||''}"/></div>
+        <div class="form-group"><label>Teléfono</label><input class="form-control" name="telefono" value="${cli?.telefono||''}"/></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>RFC</label><input class="form-control" name="rfc" value="${cli?.rfc||''}"/></div>
+        <div class="form-group"><label>Ciudad</label><input class="form-control" name="ciudad" value="${cli?.ciudad||''}"/></div>
+      </div>
+      <div class="form-group"><label>Dirección</label><input class="form-control" name="direccion" value="${cli?.direccion||''}"/></div>
+      <div class="form-group"><label>Notas</label><textarea class="form-control" name="notas" rows="2">${cli?.notas||''}</textarea></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+        <button type="submit" class="btn btn-primary">${cli?'Guardar':'Crear'}</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('formCli').onsubmit = async (e) => {
+    e.preventDefault();
+    const fd   = new FormData(e.target);
+    const data = Object.fromEntries(fd.entries());
+    try {
+      if (cli) await db.update('clientes', cli.id, data);
+      else await db.insert('clientes', data);
+      toast(cli?'Cliente actualizado':'Cliente creado'); closeModal(); navigate('clientes');
+    } catch(err) { toast('Error: '+err.message,'error'); }
+  };
+}
+
+/* ════════════════════════════════════════════════════════════
+   VIEW: PROVEEDORES
+════════════════════════════════════════════════════════════ */
+views.proveedores = async () => {
+  setLoading();
+  try {
+    const provs = await db.select('proveedores', { filter:'activo=eq.true', order:'nombre.asc' });
+    setContent(`
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Proveedores activos</span>
+          ${can('proveedores.crear')?`<button class="btn btn-primary" id="btnNuevoProv">+ Nuevo proveedor</button>`:''}
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Nombre</th><th>Contacto</th><th>Email</th><th>Teléfono</th><th>Ciudad</th><th>Acciones</th></tr></thead>
+            <tbody>${renderProvRows(provs)}</tbody>
+          </table>
+        </div>
+      </div>
+    `);
+    if (can('proveedores.crear') && document.getElementById('btnNuevoProv')) document.getElementById('btnNuevoProv').onclick = () => modalProveedor(null);
+    document.querySelectorAll('.btn-edit-prov').forEach(btn=>{
+      btn.onclick = () => modalProveedor(provs.find(x=>x.id===btn.dataset.id));
+    });
+  } catch(e) { setContent(`<div class="empty-state"><p>${e.message}</p></div>`); }
+};
+
+function renderProvRows(ps) {
+  if (!ps.length) return `<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">🏭</div><p>Sin proveedores</p></div></td></tr>`;
+  return ps.map(p=>`<tr><td><strong>${p.nombre}</strong></td><td>${p.contacto||'—'}</td><td>${p.email||'—'}</td><td>${p.telefono||'—'}</td><td>${p.ciudad||'—'}</td>
+    <td><button class="btn btn-sm btn-secondary btn-edit-prov" data-id="${p.id}">✏️</button></td></tr>`).join('');
+}
+
+function modalProveedor(prov) {
+  openModal(prov?'Editar proveedor':'Nuevo proveedor', `
+    <form id="formProv">
+      <div class="form-row">
+        <div class="form-group"><label>Nombre *</label><input class="form-control" name="nombre" value="${prov?.nombre||''}" required/></div>
+        <div class="form-group"><label>Contacto</label><input class="form-control" name="contacto" value="${prov?.contacto||''}"/></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Email</label><input class="form-control" name="email" value="${prov?.email||''}"/></div>
+        <div class="form-group"><label>Teléfono</label><input class="form-control" name="telefono" value="${prov?.telefono||''}"/></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>RFC</label><input class="form-control" name="rfc" value="${prov?.rfc||''}"/></div>
+        <div class="form-group"><label>Ciudad</label><input class="form-control" name="ciudad" value="${prov?.ciudad||''}"/></div>
+      </div>
+      <div class="form-group"><label>Notas</label><textarea class="form-control" name="notas" rows="2">${prov?.notas||''}</textarea></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+        <button type="submit" class="btn btn-primary">${prov?'Guardar':'Crear'}</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('formProv').onsubmit = async (e) => {
+    e.preventDefault();
+    const fd=new FormData(e.target);
+    const data=Object.fromEntries(fd.entries());
+    try {
+      if(prov) await db.update('proveedores',prov.id,data);
+      else await db.insert('proveedores',data);
+      toast(prov?'Actualizado':'Creado'); closeModal(); navigate('proveedores');
+    } catch(err){ toast('Error: '+err.message,'error'); }
+  };
+}
+
+/* ════════════════════════════════════════════════════════════
+   VIEW: COMPRAS
+════════════════════════════════════════════════════════════ */
+views.compras = async () => {
+  setLoading();
+  try {
+    const compras = await db.select('compras', { columns:'*,proveedores(nombre)', order:'created_at.desc' });
+    setContent(`
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Órdenes de compra</span>
+          <button class="btn btn-primary" id="btnNuevaCompra">+ Nueva compra</button>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Folio</th><th>Proveedor</th><th>Estado</th><th>Total</th><th>Fecha</th></tr></thead>
+            <tbody>
+              ${compras.length ? compras.map(c=>`
+                <tr>
+                  <td><strong>${c.folio}</strong></td>
+                  <td>${c.proveedores?.nombre||'—'}</td>
+                  <td>${statusBadge(c.status)}</td>
+                  <td>${fmt.money(c.total)}</td>
+                  <td>${fmt.date(c.created_at)}</td>
+                </tr>`).join('')
+              : `<tr><td colspan="5"><div class="empty-state"><div class="empty-icon">🛒</div><p>Sin órdenes de compra</p></div></td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `);
+    document.getElementById('btnNuevaCompra').onclick = async () => {
+      const provs = await db.select('proveedores',{filter:'activo=eq.true'});
+      const prods = await db.select('productos',{order:'nombre.asc'});
+      modalCompra(provs, prods);
+    };
+  } catch(e) { setContent(`<div class="empty-state"><p>${e.message}</p></div>`); }
+};
+
+function modalCompra(provs, prods) {
+  let items=[];
+  openModal('Nueva orden de compra',`
+    <div class="form-row">
+      <div class="form-group"><label>Proveedor *</label>
+        <select class="form-control" id="compProv">
+          <option value="">Selecciona...</option>
+          ${provs.map(p=>`<option value="${p.id}">${p.nombre}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group"><label>Fecha esperada</label><input type="date" class="form-control" id="compFecha"/></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:10px;">
+      <select class="form-control" id="compSelProd">
+        <option value="">Selecciona producto...</option>
+        ${prods.map(p=>`<option value="${p.id}" data-costo="${p.precio_costo}" data-nombre="${p.nombre}">${p.nombre}</option>`).join('')}
+      </select>
+      <input type="number" class="form-control" id="compCant" min="1" value="1" style="width:80px;">
+      <input type="number" class="form-control" id="compPrecio" placeholder="Precio" style="width:110px;">
+      <button class="btn btn-secondary" id="btnAddCompItem">+</button>
+    </div>
+    <div id="compItems"></div>
+    <div id="compTotal" style="text-align:right;font-weight:600;margin:10px 0;"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" id="btnSaveCompra">Crear orden</button>
+    </div>
+  `);
+
+  function renderCompItems() {
+    document.getElementById('compItems').innerHTML = items.map((it,i)=>`
+      <div style="display:flex;justify-content:space-between;font-size:.85rem;padding:6px 0;border-bottom:1px solid #F0F0F5;">
+        <span>${it.nombre}</span><span>${it.cantidad} × ${fmt.money(it.precio)} = <strong>${fmt.money(it.subtotal)}</strong></span>
+        <button class="btn btn-sm btn-danger" onclick="removeCompItem(${i})">✕</button>
+      </div>`).join('');
+    document.getElementById('compTotal').textContent = 'Total: '+fmt.money(items.reduce((s,i)=>s+i.subtotal,0));
+  }
+  renderCompItems();
+  window.removeCompItem = (i) => { items.splice(i,1); renderCompItems(); };
+
+  document.getElementById('compSelProd').onchange = (e) => {
+    const opt = e.target.selectedOptions[0];
+    if (opt.dataset.costo) document.getElementById('compPrecio').value = opt.dataset.costo;
+  };
+
+  document.getElementById('btnAddCompItem').onclick = () => {
+    const sel   = document.getElementById('compSelProd');
+    const opt   = sel.selectedOptions[0];
+    if (!opt.value) return;
+    const precio = parseFloat(document.getElementById('compPrecio').value)||0;
+    const cant   = parseInt(document.getElementById('compCant').value)||1;
+    items.push({id:opt.value, nombre:opt.dataset.nombre, precio, cantidad:cant, subtotal:precio*cant});
+    renderCompItems();
+  };
+
+  document.getElementById('btnSaveCompra').onclick = async () => {
+    const provId = document.getElementById('compProv').value;
+    if (!provId || !items.length) { toast('Selecciona proveedor y agrega productos','error'); return; }
+    const total  = items.reduce((s,i)=>s+i.subtotal,0);
+    const folio  = 'COM-'+new Date().getFullYear()+'-'+String(Date.now()).slice(-4);
+    try {
+      const [comp] = await db.insert('compras',{folio, proveedor_id:provId, usuario_id:user.id, total, status:'pendiente', fecha_esperada:document.getElementById('compFecha').value||null});
+      for (const it of items) {
+        await db.insert('compra_items',{compra_id:comp.id, producto_id:it.id, cantidad:it.cantidad, precio_unit:it.precio, subtotal:it.subtotal});
+      }
+      toast('Compra creada: '+folio); closeModal(); navigate('compras');
+    } catch(e) { toast('Error: '+e.message,'error'); }
+  };
+}
+
+/* ════════════════════════════════════════════════════════════
+   VIEW: USUARIOS / EMPLEADOS
+════════════════════════════════════════════════════════════ */
+views.usuarios = async () => {
+  if (user.rol !== 'admin') { navigate('dashboard'); return; }
+  setLoading();
+  try {
+    const usuarios = await db.select('usuarios', { order:'nombre.asc' });
+    setContent(`
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Empleados con acceso al ERP</span>
+          <button class="btn btn-primary" id="btnNuevoUser">+ Nuevo empleado</button>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <tbody>
+              ${usuarios.map(u=>`
+                <tr>
+                  <td><strong>${u.nombre}</strong></td>
+                  <td>${u.email}</td>
+                  <td>${statusBadge(u.rol)}</td>
+                  <td>${u.activo?'<span class="badge badge-success">Activo</span>':'<span class="badge badge-danger">Inactivo</span>'}</td>
+                  <td>
+                    <button class="btn btn-sm btn-secondary btn-edit-user" data-id="${u.id}">✏️</button>
+                    ${u.id!==user.id?`<button class="btn btn-sm btn-danger btn-toggle-user" data-id="${u.id}" data-activo="${u.activo}">${u.activo?'Desactivar':'Activar'}</button>`:''}
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `);
+    document.getElementById('btnNuevoUser').onclick = () => modalUsuario(null);
+    document.querySelectorAll('.btn-edit-user').forEach(btn=>{
+      btn.onclick = () => modalUsuario(usuarios.find(x=>x.id===btn.dataset.id));
+    });
+    document.querySelectorAll('.btn-toggle-user').forEach(btn=>{
+      btn.onclick = async () => {
+        const activo = btn.dataset.activo==='true';
+        try { await db.update('usuarios',btn.dataset.id,{activo:!activo}); toast('Estado actualizado'); navigate('usuarios'); }
+        catch(e){ toast('Error','error'); }
+      };
+    });
+  } catch(e) { setContent(`<div class="empty-state"><p>${e.message}</p></div>`); }
+};
+
+function modalUsuario(usr) {
+  openModal(usr?'Editar empleado':'Nuevo empleado',`
+    <form id="formUser">
+      <div class="form-row">
+        <div class="form-group"><label>Nombre *</label><input class="form-control" name="nombre" value="${usr?.nombre||''}" required/></div>
+        <div class="form-group"><label>Email *</label><input class="form-control" type="email" name="email" value="${usr?.email||''}" required/></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Rol *</label>
+          <select class="form-control" name="rol">
+            <option value="vendedor" ${usr?.rol==='vendedor'?'selected':''}>Vendedor</option>
+            <option value="bodega" ${usr?.rol==='bodega'?'selected':''}>Bodega</option>
+            <option value="admin" ${usr?.rol==='admin'?'selected':''}>Admin</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Contraseña ${usr?'(dejar vacío = sin cambio)':' *'}</label>
+          <input class="form-control" type="password" name="password" ${!usr?'required':''}/>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+        <button type="submit" class="btn btn-primary">${usr?'Guardar':'Crear'}</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('formUser').onsubmit = async (e) => {
+    e.preventDefault();
+    const fd   = new FormData(e.target);
+    const data = { nombre:fd.get('nombre'), email:fd.get('email'), rol:fd.get('rol') };
+    if (fd.get('password')) data.password = fd.get('password');
+    try {
+      if (usr) await db.update('usuarios',usr.id,data);
+      else await db.insert('usuarios',data);
+      toast(usr?'Actualizado':'Creado'); closeModal(); navigate('usuarios');
+    } catch(err){ toast('Error: '+err.message,'error'); }
+  };
+}
+
+/* ════════════════════════════════════════════════════════════
+   VIEW: COTIZACIONES WEB
+════════════════════════════════════════════════════════════ */
+views.cotizaciones = async () => {
+  setLoading();
+  try {
+    const cots = await db.select('cotizaciones_publico', { order:'created_at.desc' });
+    setContent(`
+      <div class="card">
+        <div class="card-header"><span class="card-title">Cotizaciones del catálogo web</span></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Nombre</th><th>Email</th><th>Teléfono</th><th>Estado</th><th>Fecha</th><th>Acciones</th></tr></thead>
+            <tbody>
+              ${cots.length ? cots.map(c=>`
+                <tr>
+                  <td><strong>${c.nombre}</strong>${c.empresa?`<br><small style="color:var(--gris)">${c.empresa}</small>`:''}</td>
+                  <td>${c.email}</td>
+                  <td>${c.telefono||'—'}</td>
+                  <td>${statusBadge(c.status)}</td>
+                  <td>${fmt.date(c.created_at)}</td>
+                  <td>
+                    <button class="btn btn-sm btn-secondary" onclick="verCot('${c.id}')">Ver</button>
+                    ${can('cotizaciones.atender')?`<button class="btn btn-sm btn-success" onclick="marcarCot('${c.id}','atendido')">✓ Atender</button>`:''}
+                  </td>
+                </tr>`).join('')
+              : `<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">💬</div><p>Sin cotizaciones</p></div></td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `);
+    window.verCot = (id) => {
+      const c = cots.find(x=>x.id===id);
+      if (!c) return;
+      openModal('Cotización de '+c.nombre,`
+        <p><strong>Email:</strong> ${c.email}</p>
+        <p><strong>Tel:</strong> ${c.telefono||'—'}</p>
+        <p><strong>Empresa:</strong> ${c.empresa||'—'}</p>
+        <p><strong>Mensaje:</strong> ${c.mensaje||'—'}</p>
+        <hr style="margin:12px 0;">
+        <p><strong>Productos de interés:</strong></p>
+        <ul style="margin-left:16px;font-size:.88rem;">
+          ${(c.productos||[]).map(p=>`<li>${p.nombre} × ${p.cantidad}</li>`).join('')||'<li>No especificados</li>'}
+        </ul>
+      `);
+    };
+    window.marcarCot = async (id, status) => {
+      try { await db.update('cotizaciones_publico',id,{status}); toast('Marcado como atendido'); navigate('cotizaciones'); }
+      catch(e){ toast('Error','error'); }
+    };
+  } catch(e) { setContent(`<div class="empty-state"><p>${e.message}</p></div>`); }
+};
+
+/* ════════════════════════════════════════════════════════════
+   VIEW: REPORTES
+════════════════════════════════════════════════════════════ */
+views.reportes = async () => {
+  setLoading();
+  try {
+    const [ordenes, productos] = await Promise.all([
+      db.select('ordenes'),
+      db.select('productos'),
+    ]);
+    const totalVentas  = ordenes.reduce((s,o)=>s+(o.total||0),0);
+    const entregadas   = ordenes.filter(o=>o.status==='entregado').length;
+    const canceladas   = ordenes.filter(o=>o.status==='cancelado').length;
+    const ticketProm   = ordenes.length ? totalVentas/ordenes.length : 0;
+    const valorInv     = productos.reduce((s,p)=>s+(p.precio_costo*p.stock||0),0);
+    const stockBajo    = productos.filter(p=>p.stock<=p.stock_minimo);
+
+    setContent(`
+      <div style="background:var(--dorado-bg);border:1px solid rgba(201,168,76,.25);border-radius:12px;padding:14px 20px;margin-bottom:20px;display:flex;align-items:center;gap:12px;font-size:.88rem;">
+        <span style="font-size:1.4rem;">${{'admin':'👑','vendedor':'🤝','bodega':'📦'}[user.rol]}</span>
+        <div>
+          <strong style="color:var(--carbon);">${user.nombre}</strong>
+          <span style="color:var(--gris);margin:0 8px;">·</span>
+          <span style="color:var(--dorado-dark);font-weight:600;text-transform:uppercase;font-size:.75rem;letter-spacing:.06em;">${user.rol}</span>
+          <div style="color:var(--gris);font-size:.8rem;margin-top:2px;">${{
+            admin:    'Acceso completo — puedes ver costos, cancelar órdenes y gestionar empleados',
+            vendedor: 'Puedes crear órdenes, atender clientes y cotizaciones. No ves precios de costo.',
+            bodega:   'Puedes gestionar inventario, proveedores y compras. No ves ventas ni clientes.'
+          }[user.rol]}</div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-bottom:28px;">
+        <div class="stat-card"><div class="stat-icon dorado">💰</div><div>
+          <div class="stat-num">${fmt.money(totalVentas)}</div><div class="stat-lbl">Ventas totales</div>
+        </div></div>
+        <div class="stat-card"><div class="stat-icon verde">🎯</div><div>
+          <div class="stat-num">${fmt.money(ticketProm)}</div><div class="stat-lbl">Ticket promedio</div>
+        </div></div>
+        <div class="stat-card"><div class="stat-icon azul">✅</div><div>
+          <div class="stat-num">${entregadas}</div><div class="stat-lbl">Órdenes entregadas</div>
+        </div></div>
+        <div class="stat-card"><div class="stat-icon rojo">❌</div><div>
+          <div class="stat-num">${canceladas}</div><div class="stat-lbl">Canceladas</div>
+        </div></div>
+        ${can('productos.ver_costo')?`<div class="stat-card"><div class="stat-icon madera">📦</div><div><div class="stat-num">${fmt.money(valorInv)}</div><div class="stat-lbl">Valor del inventario</div></div></div>`:''}
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Productos con stock bajo</span></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>SKU</th><th>Producto</th><th>Stock</th><th>Mínimo</th><th>Déficit</th></tr></thead>
+            <tbody>
+              ${stockBajo.length ? stockBajo.map(p=>`
+                <tr>
+                  <td><code style="font-size:.75rem;">${p.sku}</code></td>
+                  <td>${p.nombre}</td>
+                  <td class="stock-low">${p.stock}</td>
+                  <td>${p.stock_minimo}</td>
+                  <td class="stock-low">-${p.stock_minimo-p.stock}</td>
+                </tr>`).join('')
+              : `<tr><td colspan="5" style="text-align:center;color:var(--verde)">✓ Todo el inventario en niveles correctos</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `);
+  } catch(e) { setContent(`<div class="empty-state"><p>${e.message}</p></div>`); }
+};
+
+// ── Arranque ──────────────────────────────────────────────
+navigate('dashboard');
+</script>
+
+<style>
+/* ── ERP responsivo extra (grids generados por JS) ── */
+@media(max-width:768px){
+  /* Stats dashboard */
+  .erp-content [style*="grid-template-columns:repeat(auto-fill,minmax(200px"]{
+    grid-template-columns: repeat(2,1fr) !important;
+    gap: 12px !important;
+  }
+  /* Dashboard 2 columnas → 1 */
+  .erp-content [style*="grid-template-columns:1fr 1fr;gap:20px"]{
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+  /* Cotizaciones web: ocultar cols menos importantes */
+  .card-header { flex-direction:column; align-items:flex-start; }
+  .card-header > div { width:100%; }
+  .card-header > div input[type=text]{ width:100% !important; }
+  .card-header > div select{ width:100% !important; }
+  /* Topbar: ocultar link catálogo en móvil muy pequeño */
+  .topbar-right a { display:none; }
+  /* Banner rol */
+  .erp-content [style*="display:flex;align-items:center;gap:12px;font-size:.88rem"]{
+    flex-direction:column; align-items:flex-start; gap:8px;
+  }
+}
+@media(max-width:480px){
+  .erp-content [style*="grid-template-columns:repeat(auto-fill,minmax(200px"]{
+    grid-template-columns: 1fr !important;
+  }
+  .stat-num { font-size:1.2rem; }
+  .btn { font-size:.78rem; padding:7px 10px; }
+}
+</style>
+
+</body>
+</html>

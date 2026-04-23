@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Catálogo — Gaman Mueblería</title>
+  <meta name="description" content="Descubre nuestra colección de muebles de alta calidad. Madera sólida, melamina, tapizado y más. Solicita tu cotización."/>
+  <link rel="stylesheet" href="gaman.css"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png"/>
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"/>
+</head>
+<body style="background:#fff;margin:0;">
+
+<!-- ══ NAVBAR ════════════════════════════════════════════════ -->
+<nav class="cat-navbar">
+  <div class="cat-logo">Gaman<span>.</span></div>
+  <div style="display:flex;align-items:center;gap:14px;">
+    <div class="search-box" style="position:relative;">
+      <span class="search-icon" style="position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--gris-claro);"></span>
+      <input type="text" id="globalSearch" placeholder="Buscar muebles..." 
+        style="padding:8px 14px 8px 36px;border:1.5px solid #E0E0E5;border-radius:100px;font-family:'Plus Jakarta Sans',sans-serif;font-size:.85rem;outline:none;width:220px;background:var(--gris-bg);">
+    </div>
+    <button class="btn btn-primary btn-sm" id="btnCarrito" style="position:relative;">
+      🛒 Cotizar <span id="cartCount" style="background:var(--rojo);color:#fff;border-radius:10px;padding:1px 6px;font-size:.7rem;margin-left:4px;">0</span>
+    </button>
+    <a href="login.html" style="font-size:.82rem;color:var(--gris);white-space:nowrap;">Acceso&nbsp;ERP</a>
+  </div>
+</nav>
+
+<!-- ══ HERO ══════════════════════════════════════════════════ -->
+<div class="cat-hero" style="
+  background-image: linear-gradient(135deg, rgba(28,28,30,.82) 0%, rgba(28,28,30,.55) 100%),
+    url('https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=1600&q=80');
+  background-size: cover;
+  background-position: center 40%;
+  min-height: 480px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+">
+  <h1>Muebles que <em>inspiran</em></h1>
+  <p>Más de 20 años diseñando espacios con calidad, estilo y durabilidad. Visita nuestro showroom o solicita tu cotización en línea.</p>
+  <a href="#catalogo" class="btn btn-primary btn-lg" style="font-size:.95rem;">Ver catálogo ↓</a>
+</div>
+
+<!-- ══ FILTROS ════════════════════════════════════════════════ -->
+<div class="cat-filters" id="catalogo">
+  <!-- DESKTOP: botones de categoría -->
+  <span class="filter-label" style="font-size:.78rem;font-weight:600;color:var(--gris);text-transform:uppercase;letter-spacing:.06em;margin-right:4px;white-space:nowrap;">Filtrar:</span>
+  <div id="catBtnsWrap" class="cat-btns-desktop">
+    <button class="cat-filter-btn active" data-cat="">Todos</button>
+    <div id="catBtns" style="display:contents;"></div>
+  </div>
+
+  <!-- MÓVIL: dropdown de categoría -->
+  <select id="catSelectMobile" class="cat-select-mobile" style="display:none;padding:8px 14px;border:1.5px solid #E0E0E5;border-radius:100px;font-family:'Plus Jakarta Sans',sans-serif;font-size:.84rem;background:#fff;outline:none;cursor:pointer;flex:1;max-width:200px;">
+    <option value="">Todas las categorías</option>
+  </select>
+
+  <!-- Ordenar (siempre visible) -->
+  <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-shrink:0;">
+    <select id="sortSelect" style="padding:7px 12px;border:1.5px solid #E0E0E5;border-radius:100px;font-family:'Plus Jakarta Sans',sans-serif;font-size:.82rem;background:#fff;outline:none;cursor:pointer;">
+      <option value="nombre">Nombre A-Z</option>
+      <option value="precio_asc">Precio ↑</option>
+      <option value="precio_desc">Precio ↓</option>
+      <option value="destacado">Destacados</option>
+    </select>
+  </div>
+</div>
+
+<!-- ══ GRID ══════════════════════════════════════════════════ -->
+<div id="gridContainer">
+  <div class="loading" style="padding:80px;"><div class="spinner"></div></div>
+</div>
+
+<!-- ══ FOOTER ════════════════════════════════════════════════ -->
+<!-- Sección visual antes del footer -->
+<div style="background:var(--crema-dark);padding:64px 32px;">
+  <div class="why-grid" style="max-width:1100px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;">
+    <div>
+      <div style="font-size:.72rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--dorado-dark);margin-bottom:10px;">¿Por qué elegirnos?</div>
+      <h2 style="font-family:'Cormorant Garamond',serif;font-size:2.4rem;color:var(--carbon);margin-bottom:18px;line-height:1.2;">Calidad que se ve,<br>durabilidad que se siente</h2>
+      <p style="color:var(--gris);font-size:.92rem;line-height:1.8;margin-bottom:24px;">Cada pieza en nuestro catálogo es fabricada con los mejores materiales, con atención al detalle y procesos que garantizan años de vida útil en tu hogar u oficina.</p>
+      <div class="why-benefits" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+        <div style="background:#fff;border-radius:12px;padding:16px;border:1px solid rgba(0,0,0,.06);">
+          <div style="font-size:1.5rem;margin-bottom:6px;"></div>
+          <div style="font-weight:600;font-size:.88rem;color:var(--carbon);margin-bottom:4px; text-align: center;">Madera certificada</div>
+          <div style="font-size:.78rem;color:var(--gris); text-align: center;">Proveedores verificados y madera de origen sustentable.</div>
+        </div>
+        <div style="background:#fff;border-radius:12px;padding:16px;border:1px solid rgba(0,0,0,.06);">
+          <div style="font-size:1.5rem;margin-bottom:6px;"></div>
+          <div style="font-weight:600;font-size:.88rem;color:var(--carbon);margin-bottom:4px;text-align: center">Garantía 2 años</div>
+          <div style="font-size:.78rem;color:var(--gris);text-align: center;">Respaldamos cada producto con garantía de fábrica.</div>
+        </div>
+        <div style="background:#fff;border-radius:12px;padding:16px;border:1px solid rgba(0,0,0,.06);">
+          <div style="font-size:1.5rem;margin-bottom:6px;"></div>
+          <div style="font-weight:600;font-size:.88rem;color:var(--carbon);margin-bottom:4px;text-align: center">Entrega e instalación</div>
+          <div style="font-size:.78rem;color:var(--gris);text-align: center">Llevamos y armamos tu mueble en el lugar que elijas.</div>
+        </div>
+        <div style="background:#fff;border-radius:12px;padding:16px;border:1px solid rgba(0,0,0,.06);">
+          <div style="font-size:1.5rem;margin-bottom:6px;"></div>
+          <div style="font-weight:600;font-size:.88rem;color:var(--carbon);margin-bottom:4px;text-align: center">Diseño a medida</div>
+          <div style="font-size:.78rem;color:var(--gris);text-align: center">Adaptamos cualquier pieza a tus dimensiones exactas.</div>
+        </div>
+      </div>
+    </div>
+    <div style="border-radius:24px;overflow:hidden;box-shadow:0 16px 48px rgba(0,0,0,.14);aspect-ratio:4/5;">
+      <img
+        src="https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=900&q=80"
+        alt="Taller Gaman"
+        style="width:100%;height:100%;object-fit:cover;"
+        onerror="this.src='https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=900&q=80'"
+      />
+    </div>
+  </div>
+</div>
+
+<footer style="background:var(--carbon);color:rgba(255,255,255,.7);padding:48px 32px;margin-top:60px;">
+  <div class="footer-grid-cat" style="max-width:1100px;margin:0 auto;display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:40px;">
+    <div>
+      <div style="font-family:'Cormorant Garamond',serif;font-size:1.8rem;font-weight:700;color:#fff;margin-bottom:10px;">Gaman<span style="color:var(--dorado);">.</span></div>
+      <p style="font-size:.85rem;line-height:1.7;max-width:280px;">Mueblería de alta calidad con más de 20 años en el mercado. Diseño, durabilidad y servicio personalizado.</p>
+    </div>
+    <div>
+      <h5 style="font-family:'Plus Jakarta Sans',sans-serif;font-size:.75rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--dorado);margin-bottom:14px;">Contacto</h5>
+      <p style="font-size:.85rem;line-height:2;">📍 Monterrey, Nuevo León<br>📞 (81) 0000-0000<br>✉️ ventas@gaman.mx</p>
+    </div>
+    <div>
+      <h5 style="font-family:'Plus Jakarta Sans',sans-serif;font-size:.75rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--dorado);margin-bottom:14px;">Horario</h5>
+      <p style="font-size:.85rem;line-height:2;">Lunes – Viernes: 9:00 – 19:00<br>Sábado: 10:00 – 15:00<br>Domingo: Cerrado</p>
+    </div>
+  </div>
+  <div class="footer-bottom-cat" style="max-width:1100px;margin:32px auto 0;border-top:1px solid rgba(255,255,255,.1);padding-top:20px;font-size:.78rem;display:flex;justify-content:space-between;">
+    <span>© 2025 Gaman SA de CV. Todos los derechos reservados.</span>
+    <a href="login.html" style="color:rgba(255,255,255,.35);">Panel ERP</a>
+  </div>
+</footer>
+
+<!-- ══ MODAL DETALLE ══════════════════════════════════════════ -->
+<div class="modal-overlay" id="detalleOverlay">
+  <div class="modal-box" style="max-width:680px;" id="detalleBox">
+    <div class="modal-header">
+      <h3 class="modal-title" id="detalleTitle">Detalle</h3>
+      <button class="modal-close" id="detalleClose">✕</button>
+    </div>
+    <div id="detalleBody"></div>
+  </div>
+</div>
+
+<!-- ══ MODAL COTIZACIÓN ═══════════════════════════════════════ -->
+<div class="modal-overlay" id="cotOverlay">
+  <div class="modal-box" style="max-width:500px;">
+    <div class="modal-header">
+      <h3 class="modal-title">🛒 Solicitar cotización</h3>
+      <button class="modal-close" id="cotClose">✕</button>
+    </div>
+    <div id="cartItems" style="max-height:200px;overflow-y:auto;margin-bottom:16px;"></div>
+    <form id="cotForm">
+      <div class="form-row">
+        <div class="form-group"><label>Nombre *</label><input class="form-control" name="nombre" required/></div>
+        <div class="form-group"><label>Empresa</label><input class="form-control" name="empresa"/></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Email *</label><input class="form-control" type="email" name="email" required/></div>
+        <div class="form-group"><label>Teléfono</label><input class="form-control" name="telefono"/></div>
+      </div>
+      <div class="form-group"><label>Mensaje o requerimientos</label><textarea class="form-control" name="mensaje" rows="3" placeholder="Tallas, colores, cantidades..."></textarea></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:4px;">
+        <button type="button" class="btn btn-secondary" id="cotClose2">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="cotSubmit">Enviar solicitud</button>
+      </div>
+      <div id="cotStatus" style="margin-top:12px;padding:10px 14px;border-radius:8px;font-size:.85rem;display:none;"></div>
+    </form>
+  </div>
+</div>
+
+<script src="supabase.js"></script>
+<script>
+/* ════════════════════════════════════════════════════════════
+   CATÁLOGO PÚBLICO — catalogo.html
+════════════════════════════════════════════════════════════ */
+
+let allProductos  = [];
+let allCategorias = [];
+let carrito       = [];
+let activeCat     = '';
+let activeSort    = 'nombre';
+
+// ── Cargar datos ──────────────────────────────────────────
+async function loadCatalogo() {
+  try {
+    const [productos, categorias] = await Promise.all([
+      db.select('productos', { filter: 'visible=eq.true', order: 'nombre.asc' }),
+      db.select('categorias', { filter: 'activa=eq.true', order: 'nombre.asc' }),
+    ]);
+    allProductos  = productos;
+    allCategorias = categorias;
+    renderCatBtns();
+    renderGrid();
+  } catch(e) {
+    document.getElementById('gridContainer').innerHTML =
+      `<div class="empty-state" style="padding:80px;"><div class="empty-icon">⚠️</div><p>Error al cargar: ${e.message}</p></div>`;
+  }
+}
+
+// ── Botones de categoría ──────────────────────────────────
+function renderCatBtns() {
+  // Botones desktop
+  document.getElementById('catBtns').innerHTML = allCategorias.map(c =>
+    `<button class="cat-filter-btn" data-cat="${c.id}"> ${c.nombre}</button>`
+  ).join('');
+  document.querySelectorAll('.cat-filter-btn').forEach(btn => {
+    btn.onclick = () => {
+      activeCat = btn.dataset.cat;
+      document.querySelectorAll('.cat-filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      // Sincronizar select móvil
+      document.getElementById('catSelectMobile').value = activeCat;
+      renderGrid();
+    };
+  });
+
+  // Select móvil
+  const sel = document.getElementById('catSelectMobile');
+  sel.innerHTML = '<option value="">Todas las categorías</option>' +
+    allCategorias.map(c => `<option value="${c.id}"> ${c.nombre}</option>`).join('');
+  sel.onchange = () => {
+    activeCat = sel.value;
+    // Sincronizar botones desktop
+    document.querySelectorAll('.cat-filter-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.cat === activeCat);
+    });
+    renderGrid();
+  };
+
+  // Aplicar visibilidad según tamaño de pantalla
+  applyFilterMode();
+}
+
+function applyFilterMode() {
+  const isMobile = window.innerWidth <= 768;
+  document.getElementById('catBtnsWrap').style.display  = isMobile ? 'none' : 'contents';
+  document.querySelector('.filter-label').style.display  = isMobile ? 'none' : '';
+  document.getElementById('catSelectMobile').style.display = isMobile ? 'block' : 'none';
+}
+
+window.addEventListener('resize', applyFilterMode);
+
+// ── Render grid ───────────────────────────────────────────
+function renderGrid() {
+  const q = document.getElementById('globalSearch').value.toLowerCase();
+  let ps  = allProductos.filter(p =>
+    (!activeCat || p.categoria_id === activeCat) &&
+    (!q || p.nombre.toLowerCase().includes(q) || (p.descripcion||'').toLowerCase().includes(q) || (p.material||'').toLowerCase().includes(q))
+  );
+
+  // Ordenar
+  if (activeSort === 'precio_asc')   ps.sort((a,b) => a.precio_venta - b.precio_venta);
+  if (activeSort === 'precio_desc')  ps.sort((a,b) => b.precio_venta - a.precio_venta);
+  if (activeSort === 'nombre')       ps.sort((a,b) => a.nombre.localeCompare(b.nombre));
+  if (activeSort === 'destacado')    ps.sort((a,b) => b.destacado - a.destacado);
+
+  const cat = (p) => allCategorias.find(c => c.id === p.categoria_id);
+
+  if (!ps.length) {
+    document.getElementById('gridContainer').innerHTML =
+      `<div class="empty-state" style="padding:80px;"><div class="empty-icon">🔍</div><p>No encontramos productos con ese filtro.</p></div>`;
+    return;
+  }
+
+  document.getElementById('gridContainer').innerHTML = `
+    <div style="padding:12px 32px 4px;font-size:.82rem;color:var(--gris);">${ps.length} producto${ps.length!==1?'s':''}</div>
+    <div class="cat-grid">
+      ${ps.map(p => `
+        <div class="producto-card">
+          <div class="producto-img" style="position:relative;overflow:hidden;">
+            ${p.imagen_url
+              ? `<img src="${p.imagen_url}" alt="${p.nombre}"
+                   style="width:100%;height:100%;object-fit:cover;transition:transform .5s ease;"
+                   onmouseover="this.style.transform='scale(1.06)'"
+                   onmouseout="this.style.transform='scale(1)'"
+                   onerror="this.parentElement.innerHTML='<img src=\'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=700&q=80\' style=\'width:100%;height:100%;object-fit:cover;\'/>'"
+                 />`
+              : `<img src="https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=700&q=80"
+                   style="width:100%;height:100%;object-fit:cover;" alt="${p.nombre}"/>`
+            }
+            ${p.destacado ? '<div style="position:absolute;top:10px;left:10px;background:var(--dorado);color:var(--carbon);font-size:.65rem;font-weight:700;padding:3px 10px;border-radius:100px;letter-spacing:.06em;">DESTACADO</div>' : ''}
+          </div>
+          <div class="producto-body">
+            <div class="producto-cat">${cat(p)?.nombre||''}</div>
+            <div class="producto-nombre">${p.nombre}</div>
+            ${p.material ? `<div class="producto-material">🪵 ${p.material}</div>` : ''}
+            ${p.dimensiones ? `<div class="producto-dim">📐 ${p.dimensiones}</div>` : ''}
+            <div class="producto-precio">${fmt.money(p.precio_venta)}</div>
+          </div>
+          <div class="producto-footer">
+            <button class="btn btn-secondary btn-sm" style="flex:1;" onclick="verDetalle('${p.id}')">Ver detalle</button>
+            <button class="btn btn-primary btn-sm" style="flex:1;" onclick="addCarrito('${p.id}')">
+              + Cotizar
+            </button>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+// ── Detalle producto ──────────────────────────────────────
+window.verDetalle = (id) => {
+  const p   = allProductos.find(x => x.id === id);
+  const cat = allCategorias.find(c => c.id === p.categoria_id);
+  document.getElementById('detalleTitle').textContent = p.nombre;
+  document.getElementById('detalleBody').innerHTML = `
+    <div class="detalle-grid">
+      <div class="detalle-img" style="overflow:hidden;border-radius:var(--radio);">
+        <img src="${p.imagen_url || 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=700&q=80'}"
+          alt="${p.nombre}"
+          style="width:100%;height:100%;object-fit:cover;transition:transform .5s ease;"
+          onmouseover="this.style.transform='scale(1.05)'"
+          onmouseout="this.style.transform='scale(1)'"
+          onerror="this.src='https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=700&q=80'"
+        />
+      </div>
+      <div>
+        <div style="font-size:.75rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dorado-dark);margin-bottom:6px;">${cat?.nombre||''}</div>
+        <h2 style="font-family:'Cormorant Garamond',serif;font-size:1.6rem;margin-bottom:8px;">${p.nombre}</h2>
+        <div class="detalle-precio">${fmt.money(p.precio_venta)}</div>
+        ${p.descripcion ? `<p style="font-size:.88rem;color:var(--gris);line-height:1.7;margin-bottom:12px;">${p.descripcion}</p>` : ''}
+        
+        <div class="ficha-tecnica">
+          ${p.material   ? `<div class="ficha-row"><span class="key">Material</span><span class="val">${p.material}</span></div>` : ''}
+          ${p.dimensiones? `<div class="ficha-row"><span class="key">Dimensiones</span><span class="val">${p.dimensiones}</span></div>` : ''}
+          ${p.color      ? `<div class="ficha-row"><span class="key">Color/Acabado</span><span class="val">${p.color}</span></div>` : ''}
+          ${p.peso_kg    ? `<div class="ficha-row"><span class="key">Peso</span><span class="val">${p.peso_kg} kg</span></div>` : ''}
+          <div class="ficha-row"><span class="key">SKU</span><span class="val" style="font-family:monospace;font-size:.82rem;">${p.sku}</span></div>
+          <div class="ficha-row"><span class="key">Disponibilidad</span><span class="val ${p.stock>0?'':'stock-low'}">${p.stock>0?`✓ Disponible (${p.stock} uds.)`:'Bajo pedido'}</span></div>
+        </div>
+
+        <div style="display:flex;gap:10px;margin-top:16px;">
+          <button class="btn btn-primary btn-lg" style="flex:1;" onclick="addCarrito('${p.id}');closeDetalle();">
+            + Agregar a cotización
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById('detalleOverlay').classList.add('open');
+};
+
+window.closeDetalle = () => document.getElementById('detalleOverlay').classList.remove('open');
+document.getElementById('detalleClose').onclick  = closeDetalle;
+document.getElementById('detalleOverlay').onclick = (e) => { if(e.target===document.getElementById('detalleOverlay')) closeDetalle(); };
+
+// ── Carrito / Cotización ──────────────────────────────────
+window.addCarrito = (id) => {
+  const p    = allProductos.find(x => x.id === id);
+  const exist= carrito.find(x => x.id === id);
+  if (exist) exist.cantidad++;
+  else carrito.push({ id: p.id, nombre: p.nombre, precio: p.precio_venta, cantidad: 1 });
+  updateCartUI();
+  toast('Producto agregado a cotización ✓');
+};
+
+function updateCartUI() {
+  const count = carrito.reduce((s,i) => s + i.cantidad, 0);
+  document.getElementById('cartCount').textContent = count;
+}
+
+// Abrir modal cotización
+document.getElementById('btnCarrito').onclick = () => {
+  renderCartItems();
+  document.getElementById('cotOverlay').classList.add('open');
+};
+
+function renderCartItems() {
+  const el = document.getElementById('cartItems');
+  if (!carrito.length) {
+    el.innerHTML = '<p style="text-align:center;color:var(--gris);font-size:.85rem;padding:16px;">Sin productos agregados</p>';
+    return;
+  }
+  el.innerHTML = carrito.map((it,i) => `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #F0F0F5;font-size:.85rem;">
+      <span>${it.nombre}</span>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button onclick="changeQty(${i},-1)" style="background:var(--gris-bg);border:none;border-radius:4px;width:24px;height:24px;cursor:pointer;">−</button>
+        <span>${it.cantidad}</span>
+        <button onclick="changeQty(${i},1)"  style="background:var(--gris-bg);border:none;border-radius:4px;width:24px;height:24px;cursor:pointer;">+</button>
+        <button onclick="removeFromCart(${i})" style="background:none;border:none;color:var(--rojo);cursor:pointer;">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+window.changeQty = (i, d) => {
+  carrito[i].cantidad += d;
+  if (carrito[i].cantidad <= 0) carrito.splice(i, 1);
+  renderCartItems(); updateCartUI();
+};
+window.removeFromCart = (i) => { carrito.splice(i, 1); renderCartItems(); updateCartUI(); };
+
+[document.getElementById('cotClose'), document.getElementById('cotClose2')].forEach(btn => {
+  btn.onclick = () => document.getElementById('cotOverlay').classList.remove('open');
+});
+
+document.getElementById('cotForm').onsubmit = async (e) => {
+  e.preventDefault();
+  if (!carrito.length) { toast('Agrega al menos un producto al carrito','error'); return; }
+  const fd  = new FormData(e.target);
+  const btn = document.getElementById('cotSubmit');
+  const st  = document.getElementById('cotStatus');
+  btn.disabled = true; btn.textContent = 'Enviando...';
+
+  const data = {
+    nombre:   fd.get('nombre'),
+    email:    fd.get('email'),
+    telefono: fd.get('telefono'),
+    empresa:  fd.get('empresa'),
+    mensaje:  fd.get('mensaje'),
+    productos: carrito.map(i => ({ id:i.id, nombre:i.nombre, cantidad:i.cantidad })),
+    status:   'nuevo',
+  };
+
+  try {
+    await db.insert('cotizaciones_publico', data);
+    st.style.display = 'block';
+    st.style.background = '#EDFAF1'; st.style.color = '#1A8A3A'; st.style.border = '1px solid #B2DFBE';
+    st.textContent = '✓ ¡Cotización enviada! Nos pondremos en contacto a la brevedad.';
+    carrito = []; updateCartUI();
+    e.target.reset();
+    setTimeout(() => { document.getElementById('cotOverlay').classList.remove('open'); st.style.display='none'; }, 3000);
+  } catch(err) {
+    st.style.display = 'block';
+    st.style.background = '#FFF0EE'; st.style.color = '#C0392B'; st.style.border = '1px solid #FFCDC9';
+    st.textContent = '✗ Error al enviar. Por favor intenta de nuevo.';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Enviar solicitud';
+  }
+};
+
+// ── Búsqueda + Sort ───────────────────────────────────────
+document.getElementById('globalSearch').oninput = renderGrid;
+document.getElementById('sortSelect').onchange = (e) => { activeSort = e.target.value; renderGrid(); };
+
+// ── Init ──────────────────────────────────────────────────
+loadCatalogo();
+</script>
+</body>
+</html>

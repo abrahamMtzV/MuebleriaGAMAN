@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Acceso — Gaman ERP</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --dorado:#C9A84C;--dorado-dark:#9A7A2E;--dorado-bg:#FDF8EE;
+      --carbon:#1C1C1E;--gris:#6C6C70;--gris-bg:#F2F2F7;
+      --rojo:#FF3B30;--verde:#34C759;
+      --trans:.25s ease;
+    }
+    html,body{height:100%;font-family:'Plus Jakarta Sans',sans-serif;}
+    body{
+      display:grid;grid-template-columns:1fr 1fr;min-height:100vh;
+      background:#fff;
+    }
+
+    /* Panel izquierdo — imagen/marca */
+    .login-brand{
+      background:var(--carbon);
+      display:flex;flex-direction:column;align-items:center;justify-content:center;
+      padding:48px;position:relative;overflow:hidden;
+    }
+    .login-brand::before{
+      content:'';position:absolute;inset:0;
+      background:url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23C9A84C' fill-opacity='0.05'%3E%3Cpath d='M0 0h40v40H0V0zm40 40h40v40H40V40z'/%3E%3C/g%3E%3C/svg%3E");
+    }
+    .brand-logo{
+      width:80px;height:80px;border-radius:24px;
+      overflow:hidden;
+      display:flex;align-items:center;justify-content:center;
+      font-size:2.2rem;margin-bottom:28px;position:relative;
+      box-shadow:0 8px 32px rgba(201,168,76,.4);
+      border:2px solid rgba(201,168,76,.5);
+    }
+    .brand-title{font-family:'Fraunces',serif;font-size:2.8rem;font-weight:700;color:#fff;text-align:center;position:relative;line-height:1.1;margin-bottom:12px;}
+    .brand-title span{color:var(--dorado);}
+    .brand-sub{color:rgba(255,255,255,.5);font-size:.9rem;text-align:center;position:relative;max-width:280px;}
+    .brand-deco{
+      position:absolute;bottom:-60px;right:-60px;
+      width:220px;height:220px;border-radius:50%;
+      background:rgba(201,168,76,.07);
+    }
+    .brand-deco2{
+      position:absolute;top:-40px;left:-40px;
+      width:160px;height:160px;border-radius:50%;
+      background:rgba(201,168,76,.05);
+    }
+
+    /* Panel derecho — formulario */
+    .login-form-panel{
+      display:flex;align-items:center;justify-content:center;
+      padding:40px;background:#fff;
+    }
+    .login-box{width:100%;max-width:380px;}
+    .login-box h2{font-family:'Fraunces',serif;font-size:2.6rem;font-weight:700;font-style:italic;color:var(--carbon);margin-bottom:6px;letter-spacing:-.02em;}
+    .login-box p{color:var(--gris);font-size:.88rem;margin-bottom:32px;font-weight:300;letter-spacing:.01em;}
+
+    .form-group{margin-bottom:18px;}
+    .form-group label{display:block;font-size:.7rem;font-weight:600;color:var(--gris-claro);margin-bottom:6px;letter-spacing:.12em;text-transform:uppercase;}
+    .form-control{
+      width:100%;padding:13px 16px;border:1.5px solid #EBEBEB;
+      border-radius:10px;background:#FAFAFA;font-family:'Plus Jakarta Sans',sans-serif;
+      font-size:.92rem;color:var(--carbon);outline:none;
+      transition:border-color var(--trans),box-shadow var(--trans);
+    }
+    .form-control:focus{border-color:var(--dorado);box-shadow:0 0 0 3px rgba(201,168,76,.15);}
+
+    .pass-wrap{position:relative;}
+    .pass-toggle{
+      position:absolute;right:12px;top:50%;transform:translateY(-50%);
+      background:none;border:none;cursor:pointer;color:var(--gris);font-size:.9rem;
+    }
+
+    .btn-login{
+      width:100%;padding:14px;background:var(--dorado);color:var(--carbon);
+      border:none;border-radius:10px;font-family:'Fraunces',serif;
+      font-size:1.05rem;font-weight:600;font-style:italic;cursor:pointer;
+      transition:all var(--trans);margin-top:8px;letter-spacing:.01em;
+    }
+    .btn-login:hover{background:var(--dorado-dark);color:#fff;box-shadow:0 4px 20px rgba(201,168,76,.35);transform:translateY(-1px);}
+    .btn-login:disabled{opacity:.6;cursor:not-allowed;transform:none;}
+
+    .login-error{
+      background:#FFF0EE;color:#C0392B;border:1px solid #FFCDC9;
+      border-radius:10px;padding:11px 14px;font-size:.85rem;
+      margin-top:14px;display:none;
+    }
+    .login-error.show{display:block;}
+
+    .creds-hint{
+      margin-top:24px;padding:14px;background:var(--dorado-bg);
+      border-radius:10px;border:1px solid rgba(201,168,76,.3);
+    }
+    .creds-hint h5{font-size:.75rem;font-weight:700;color:var(--dorado-dark);margin-bottom:8px;letter-spacing:.06em;text-transform:uppercase;}
+    .creds-hint p{font-size:.78rem;color:var(--gris);line-height:1.7;font-family:monospace;}
+
+    .login-footer{margin-top:28px;text-align:center;}
+    .login-footer a{font-size:.82rem;color:var(--gris);font-weight:400;letter-spacing:.04em;text-decoration:underline;text-underline-offset:3px;}
+    .login-footer a:hover{color:var(--dorado);}
+
+    /* ── Tablet ── */
+    @media(max-width:1024px){
+      body{ grid-template-columns: 1fr 1.2fr; }
+      .login-box{ max-width: 340px; }
+      .brand-title{ font-size: 2.2rem; }
+    }
+
+    /* ── Móvil ── */
+    @media(max-width:768px){
+      body{ grid-template-columns: 1fr; min-height: 100vh; }
+      .login-brand{ display: none; }
+      .login-form-panel{
+        padding: 32px 20px;
+        align-items: flex-start;
+        padding-top: 48px;
+      }
+      .login-box{ max-width: 100%; }
+      .login-box h2{ font-size: 2rem; }
+      .creds-hint p{ font-size: .72rem; }
+    }
+
+    /* ── Móvil pequeño ── */
+    @media(max-width:400px){
+      .login-form-panel{ padding: 24px 16px; }
+      .login-box h2{ font-size: 1.75rem; }
+      .btn-login{ font-size: .95rem; padding: 13px; }
+    }
+  </style>
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png"/>
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"/>
+</head>
+<body>
+
+<!-- Lado izquierdo: marca -->
+<div class="login-brand" style="padding:0;position:relative;overflow:hidden;">
+  <!-- Imagen de fondo: mueble real -->
+  <img
+    src="https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=1200&q=85"
+    alt="Mueblería Gaman"
+    style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;"
+    onerror="this.src='https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=1200&q=85'"
+  />
+  <!-- Overlay degradado para legibilidad del texto -->
+  <div style="position:absolute;inset:0;background:linear-gradient(160deg,rgba(28,28,30,.78) 0%,rgba(28,28,30,.55) 60%,rgba(28,28,30,.82) 100%);"></div>
+
+  <!-- Decorativos -->
+  <div class="brand-deco"></div>
+  <div class="brand-deco2"></div>
+
+  <!-- Contenido encima de la imagen -->
+  <div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:48px;text-align:center;">
+    <div class="brand-logo" style="background:var(--dorado);backdrop-filter:blur(8px);">
+      <img
+        src="https://images.unsplash.com/photo-1567538096621-38d2284b23ff?w=120&q=80"
+        alt="Logo Gaman"
+        style="width:100%;height:100%;object-fit:cover;border-radius:18px;opacity:.9;"
+        onerror="this.style.display='none';this.parentElement.textContent='G';"
+      />
+    </div>
+    <h1 class="brand-title">Gaman<span>.</span></h1>
+    <p class="brand-sub">Sistema de Gestión Empresarial para mueblería de alta calidad</p>
+
+    <!-- Badge visual extra -->
+    <div style="margin-top:32px;display:flex;gap:20px;">
+      <div style="text-align:center;">
+        <div style="font-family:'Fraunces',serif;font-size:1.6rem;font-weight:700;color:var(--dorado);">20+</div>
+        <div style="font-size:.72rem;color:rgba(255,255,255,.55);letter-spacing:.06em;text-transform:uppercase;">Años</div>
+      </div>
+      <div style="width:1px;background:rgba(255,255,255,.15);"></div>
+      <div style="text-align:center;">
+        <div style="font-family:'Fraunces',serif;font-size:1.6rem;font-weight:700;color:var(--dorado);">500+</div>
+        <div style="font-size:.72rem;color:rgba(255,255,255,.55);letter-spacing:.06em;text-transform:uppercase;">Clientes</div>
+      </div>
+      <div style="width:1px;background:rgba(255,255,255,.15);"></div>
+      <div style="text-align:center;">
+        <div style="font-family:'Fraunces',serif;font-size:1.6rem;font-weight:700;color:var(--dorado);">100%</div>
+        <div style="font-size:.72rem;color:rgba(255,255,255,.55);letter-spacing:.06em;text-transform:uppercase;">Garantía</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Lado derecho: formulario -->
+<div class="login-form-panel">
+  <div class="login-box">
+    <h2>Bienvenido</h2>
+    <p>Inicia sesión para acceder al panel de administración</p>
+
+    <form id="loginForm">
+      <div class="form-group">
+        <label>Correo electrónico</label>
+        <input type="email" id="email" class="form-control" placeholder="usuario@gaman.mx" required autocomplete="email"/>
+      </div>
+
+      <div class="form-group">
+        <label>Contraseña</label>
+        <div class="pass-wrap">
+          <input type="password" id="password" class="form-control" placeholder="••••••••" required autocomplete="current-password"/>
+          <button type="button" class="pass-toggle" id="passToggle">👁</button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn-login" id="loginBtn">
+        Iniciar sesión
+      </button>
+
+      <div class="login-error" id="loginError"></div>
+    </form>
+
+    <!-- Hint de credenciales para demo -->
+    <div class="creds-hint">
+      <h5>🔑 Credenciales de prueba</h5>
+      <p>
+        <strong>Admin:</strong> admin@gaman.mx / Admin123!<br>
+        <strong>Vendedor:</strong> vendedor@gaman.mx / Vendedor123!<br>
+        <strong>Bodega:</strong> bodega@gaman.mx / Bodega123!
+      </p>
+    </div>
+
+    <div class="login-footer">
+      <a href="catalogo.html">← Ver catálogo público</a>
+    </div>
+  </div>
+</div>
+
+<script src="supabase.js"></script>
+<script>
+  // Redirige si ya hay sesión
+  if (db.getSession()) window.location.href = 'erp.html';
+
+  const form      = document.getElementById('loginForm');
+  const loginBtn  = document.getElementById('loginBtn');
+  const errorEl   = document.getElementById('loginError');
+  const passToggle= document.getElementById('passToggle');
+  const passInput = document.getElementById('password');
+
+  // Toggle contraseña visible
+  passToggle.addEventListener('click', () => {
+    const visible = passInput.type === 'text';
+    passInput.type = visible ? 'password' : 'text';
+    passToggle.textContent = visible ? '👁' : '🙈';
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errorEl.classList.remove('show');
+    loginBtn.disabled = true;
+    loginBtn.textContent = 'Verificando...';
+
+    const email    = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+
+    try {
+      await db.login(email, password);
+      loginBtn.textContent = '✓ Acceso concedido';
+      setTimeout(() => window.location.href = 'erp.html', 600);
+    } catch (err) {
+      errorEl.textContent = err.message || 'Credenciales incorrectas';
+      errorEl.classList.add('show');
+      loginBtn.disabled = false;
+      loginBtn.textContent = 'Iniciar sesión';
+    }
+  });
+</script>
+</body>
+</html>
